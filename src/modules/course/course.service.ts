@@ -3,6 +3,9 @@ import type {
   CreateCourseDto,
   UpdateCourseDto,
   CourseResponse,
+  CourseListItem,
+  EnrollmentItem,
+  SessionListItem,
   GenerateSessionsResult,
   PreviewSessionsResult,
 } from "./course.types.js";
@@ -138,6 +141,80 @@ function validateDto(dto: CreateCourseDto): string | null {
 }
 
 export class CourseService {
+  async getCourseById(adminId: string, courseId: string): Promise<CourseResponse> {
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, adminId },
+      include: { scheduleRules: true },
+    });
+    if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+    return course;
+  }
+
+  async getCourseSessions(adminId: string, courseId: string): Promise<SessionListItem[]> {
+    const course = await prisma.course.findFirst({ where: { id: courseId, adminId } });
+    if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+
+    const now = new Date();
+    const sessions = await prisma.session.findMany({
+      where: { courseId },
+      orderBy: { startTime: "asc" },
+      select: { id: true, title: true, startTime: true, endTime: true, meetLink: true },
+    });
+
+    return sessions.map((s) => ({
+      ...s,
+      status: s.startTime > now ? "upcoming" : "completed",
+    }));
+  }
+
+  async getCourseEnrollments(adminId: string, courseId: string): Promise<EnrollmentItem[]> {
+    // verify the course belongs to this admin
+    const course = await prisma.course.findFirst({ where: { id: courseId, adminId } });
+    if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+
+    return prisma.enrollment.findMany({
+      where: { courseId },
+      orderBy: { enrolledAt: "asc" },
+      select: {
+        id:         true,
+        enrolledAt: true,
+        user: {
+          select: { id: true, email: true, name: true, isActive: true },
+        },
+      },
+    });
+  }
+
+  async getCourses(adminId: string): Promise<CourseListItem[]> {
+    const courses = await prisma.course.findMany({
+      where: { adminId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id:           true,
+        title:        true,
+        description:  true,
+        price:        true,
+        capacity:     true,
+        sessionCount: true,
+        startDate:    true,
+        createdAt:    true,
+        _count:       { select: { sessions: true } },
+      },
+    });
+
+    return courses.map((c) => ({
+      id:                c.id,
+      title:             c.title,
+      description:       c.description,
+      price:             c.price,
+      capacity:          c.capacity,
+      sessionCount:      c.sessionCount,
+      startDate:         c.startDate,
+      sessionsGenerated: c._count.sessions,
+      createdAt:         c.createdAt,
+    }));
+  }
+
   async updateCourse(adminId: string, courseId: string, dto: UpdateCourseDto): Promise<CourseResponse> {
     // 1. Ownership check
     const existing = await prisma.course.findFirst({

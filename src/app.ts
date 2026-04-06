@@ -4,6 +4,7 @@ import { availabilityRouter } from "./modules/availability/index.js";
 import { bookingRouter }      from "./modules/booking/index.js";
 import { meetRouter }         from "./modules/meet/index.js";
 import { courseRouter }       from "./modules/course/index.js";
+import { userRouter }         from "./modules/user/index.js";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js";
 
 const app: Application = express();
@@ -27,6 +28,7 @@ app.use("/api/availability", availabilityRouter);
 app.use("/api/bookings",     bookingRouter);
 app.use("/api/meet",         meetRouter);
 app.use("/api/courses",      courseRouter);
+app.use("/api/users",        userRouter);
 
 // ─── Error Handling ──────────────────────────────────────
 app.use(notFoundHandler);

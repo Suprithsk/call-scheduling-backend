@@ -69,6 +69,38 @@ export interface GenerateSessionsResult {
   sessions: SessionResponse[];
 }
 
+export interface EnrollmentItem {
+  id: string;
+  enrolledAt: Date;
+  user: {
+    id: string;
+    email: string;
+    name: string | null;
+    isActive: boolean;
+  };
+}
+
+export interface SessionListItem {
+  id: string;
+  title: string;
+  startTime: Date;
+  endTime: Date;
+  meetLink: string | null;
+  status: "upcoming" | "completed";
+}
+
+export interface CourseListItem {
+  id: string;
+  title: string;
+  description: string | null;
+  price: number;
+  capacity: number;
+  sessionCount: number;
+  startDate: Date;
+  sessionsGenerated: number;  // how many sessions have been created so far
+  createdAt: Date;
+}
+
 export interface CourseResponse {
   id: string;
   adminId: string;

@@ -2,20 +2,554 @@
   "info": {
     "name": "Call Scheduling Backend",
     "_postman_id": "call-scheduling-backend-v1",
-    "description": "Auto-updated collection for the Call Scheduling Backend API.\nBase URL is stored in the {{baseUrl}} collection variable (default: http://localhost:3000).\nAdmin JWT is stored in {{adminToken}} — run 'Seed Admin' then 'Login (Admin)' to populate it.",
+    "description": "Complete collection for the Call Scheduling Backend API.\nBase URL → {{baseUrl}} (default: http://localhost:3000)\nAdmin JWT → {{adminToken}}  (auto-saved on admin login)\nUser JWT  → {{userToken}}   (auto-saved on user login)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl",        "value": "http://localhost:3000",  "type": "string" },
-    { "key": "adminToken",     "value": "",                       "type": "string" },
-    { "key": "availabilityId", "value": "",                       "type": "string" },
-    { "key": "bookingId",      "value": "",                       "type": "string" },
-    { "key": "adminEmail",     "value": "admin@example.com",      "type": "string" }
+    { "key": "baseUrl",        "value": "http://localhost:3000", "type": "string" },
+    { "key": "adminToken",     "value": "",                      "type": "string" },
+    { "key": "userToken",      "value": "",                      "type": "string" },
+    { "key": "adminEmail",     "value": "admin@example.com",     "type": "string" },
+    { "key": "availabilityId", "value": "",                      "type": "string" },
+    { "key": "bookingId",      "value": "",                      "type": "string" },
+    { "key": "courseId",       "value": "",                      "type": "string" },
+    { "key": "courseIdUser",   "value": "",                      "type": "string" }
   ],
   "item": [
     {
       "name": "Health",
       "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin — Auth",
+      "item": [
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('adminToken', json.token);",
+                  "  console.log('adminToken saved:', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/admins/login", "host": ["{{baseUrl}}"], "path": ["api", "admins", "login"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"changeme123\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Create Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/admins", "host": ["{{baseUrl}}"], "path": ["api", "admins"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Admin\",\n  \"email\": \"newadmin@example.com\",\n  \"password\": \"securepass123\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get All Admins",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/admins", "host": ["{{baseUrl}}"], "path": ["api", "admins"] }
+          }
+        },
+        {
+          "name": "Get Admin by ID",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/admins/:id", "host": ["{{baseUrl}}"], "path": ["api", "admins", ":id"], "variable": [{ "key": "id", "value": "" }] }
+          }
+        },
+        {
+          "name": "Update Admin",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/admins/:id", "host": ["{{baseUrl}}"], "path": ["api", "admins", ":id"], "variable": [{ "key": "id", "value": "" }] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Delete Admin",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/admins/:id", "host": ["{{baseUrl}}"], "path": ["api", "admins", ":id"], "variable": [{ "key": "id", "value": "" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin — Availability",
+      "item": [
+        {
+          "name": "Create Availability Slots (bulk)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.slots && json.slots.length > 0) {",
+                  "  pm.collectionVariables.set('availabilityId', json.slots[0].id);",
+                  "  console.log('availabilityId saved:', json.slots[0].id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/availability", "host": ["{{baseUrl}}"], "path": ["api", "availability"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slots\": [\n    { \"dayOfWeek\": 1, \"startTime\": \"09:00\", \"endTime\": \"10:00\" },\n    { \"dayOfWeek\": 1, \"startTime\": \"11:00\", \"endTime\": \"12:00\" },\n    { \"dayOfWeek\": 3, \"startTime\": \"14:00\", \"endTime\": \"15:00\" },\n    { \"dayOfWeek\": 5, \"startTime\": \"10:00\", \"endTime\": \"11:00\" }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Get All Slots (admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/availability", "host": ["{{baseUrl}}"], "path": ["api", "availability"] }
+          }
+        },
+        {
+          "name": "Get Open Slots for Date (public)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/availability/slots?adminEmail={{adminEmail}}&date=2026-04-14",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "availability", "slots"],
+              "query": [
+                { "key": "adminEmail", "value": "{{adminEmail}}" },
+                { "key": "date",       "value": "2026-04-14" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Block a Slot",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/availability/block", "host": ["{{baseUrl}}"], "path": ["api", "availability", "block"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"availabilityId\": \"{{availabilityId}}\",\n  \"date\": \"2026-04-14\",\n  \"reason\": \"Leave\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Unblock a Slot",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/availability/block/{{availabilityId}}/2026-04-14",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "availability", "block", "{{availabilityId}}", "2026-04-14"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin — Bookings",
+      "item": [
+        {
+          "name": "Create Booking (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.booking && json.booking.id) {",
+                  "  pm.collectionVariables.set('bookingId', json.booking.id);",
+                  "  console.log('bookingId saved:', json.booking.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/bookings", "host": ["{{baseUrl}}"], "path": ["api", "bookings"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"availabilityId\": \"{{availabilityId}}\",\n  \"date\": \"2026-04-14\",\n  \"name\": \"Priya Sharma\",\n  \"email\": \"priya@gmail.com\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get All Bookings (admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/bookings", "host": ["{{baseUrl}}"], "path": ["api", "bookings"] }
+          }
+        },
+        {
+          "name": "Get Booking by ID",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{bookingId}}"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Booking",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/confirm",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{bookingId}}", "confirm"]
+            }
+          }
+        },
+        {
+          "name": "Reschedule Booking (admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/reschedule",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{bookingId}}", "reschedule"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"availabilityId\": \"{{availabilityId}}\",\n  \"date\": \"2026-04-21\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cancel Booking (admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/bookings/{{bookingId}}/cancel",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "bookings", "{{bookingId}}", "cancel"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin — Courses",
+      "item": [
+        {
+          "name": "List Courses",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/courses", "host": ["{{baseUrl}}"], "path": ["api", "courses"] }
+          }
+        },
+        {
+          "name": "Create Course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.course && json.course.id) {",
+                  "  pm.collectionVariables.set('courseId', json.course.id);",
+                  "  console.log('courseId saved:', json.course.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": { "raw": "{{baseUrl}}/api/courses", "host": ["{{baseUrl}}"], "path": ["api", "courses"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Advanced Yoga\",\n  \"description\": \"A 4-week deep-dive yoga series\",\n  \"price\": 199900,\n  \"capacity\": 20,\n  \"sessionCount\": 4,\n  \"sessionTitles\": [\n    \"Session 1 — Foundations\",\n    \"Session 2 — Breath Work\",\n    \"Session 3 — Flow\",\n    \"Session 4 — Integration\"\n  ],\n  \"startDate\": \"2026-04-21\",\n  \"scheduleRules\": [\n    {\n      \"recurrenceType\": \"WEEKLY\",\n      \"dayOfWeek\": 1,\n      \"startTime\": \"09:00\",\n      \"duration\": 60,\n      \"interval\": 1\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Course by ID (admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Course",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type",  "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Advanced Yoga (Updated)\",\n  \"price\": 249900,\n  \"capacity\": 25\n}"
+            }
+          }
+        },
+        {
+          "name": "Preview Sessions (dry-run)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/preview-sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "preview-sessions"]
+            }
+          }
+        },
+        {
+          "name": "Generate Sessions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/generate-sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "generate-sessions"]
+            }
+          }
+        },
+        {
+          "name": "Get Course Sessions (admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "sessions"]
+            }
+          }
+        },
+        {
+          "name": "Get Course Enrollments (admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/courses/{{courseId}}/enrollments",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "courses", "{{courseId}}", "enrollments"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "User — Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/users/register", "host": ["{{baseUrl}}"], "path": ["api", "users", "register"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"priya@gmail.com\",\n  \"name\": \"Priya Sharma\",\n  \"password\": \"priya1234\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login (User)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('userToken', json.token);",
+                  "  console.log('userToken saved:', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/users/login", "host": ["{{baseUrl}}"], "path": ["api", "users", "login"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"priya@gmail.com\",\n  \"password\": \"priya1234\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "User — Courses",
+      "item": [
+        {
+          "name": "Browse All Courses (public)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/courses", "host": ["{{baseUrl}}"], "path": ["api", "users", "courses"] }
+          }
+        },
+        {
+          "name": "Get Course Detail (public)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/courses/{{courseId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "courses", "{{courseId}}"]
+            }
+          }
+        },
+        {
+          "name": "Enroll in Course",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.enrollment && json.enrollment.courseId) {",
+                  "  pm.collectionVariables.set('courseIdUser', json.enrollment.courseId);",
+                  "  console.log('courseIdUser saved:', json.enrollment.courseId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/courses/{{courseId}}/enroll",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "courses", "{{courseId}}", "enroll"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "User — Enrollments",
+      "item": [
+        {
+          "name": "My Enrollments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": { "raw": "{{baseUrl}}/api/users/enrollments", "host": ["{{baseUrl}}"], "path": ["api", "users", "enrollments"] }
+          }
+        },
+        {
+          "name": "Sessions for Enrolled Course",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/enrollments/{{courseIdUser}}/sessions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "enrollments", "{{courseIdUser}}", "sessions"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Meet",
+      "item": [
+        {
+          "name": "Create Meet Link (standalone)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/api/meet/create", "host": ["{{baseUrl}}"], "path": ["api", "meet", "create"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerEmail\": \"priya@gmail.com\",\n  \"customerName\": \"Priya Sharma\",\n  \"startTime\": \"2026-04-14T09:00:00.000Z\",\n  \"endTime\": \"2026-04-14T10:00:00.000Z\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
         {
           "name": "Health Check",
           "request": {
