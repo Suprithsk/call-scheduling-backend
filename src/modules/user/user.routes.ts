@@ -9,7 +9,7 @@ router.post("/login",    login);
 
 router.get("/courses",                                browseCourses);
 router.get("/courses/:courseId",                      getCourseById);
-router.post("/courses/:courseId/enroll",              authenticateUser, enroll);
+router.post("/courses/:courseId/enroll",              enroll);
 router.get("/enrollments",                            authenticateUser, getEnrollments);
 router.get("/enrollments/:courseId/sessions",         authenticateUser, getEnrollmentSessions);
 

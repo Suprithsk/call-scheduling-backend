@@ -1,4 +1,5 @@
 import prisma from "../../config/prisma.js";
+import { createMeetLink } from "../meet/google-meet.service.js";
 import type {
   CreateCourseDto,
   UpdateCourseDto,
@@ -314,6 +315,17 @@ export class CourseService {
     };
   }
 
+  async deleteAllSessions(adminId: string, courseId: string): Promise<{ deleted: number }> {
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, adminId },
+      select: { id: true },
+    });
+    if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+
+    const { count } = await prisma.session.deleteMany({ where: { courseId } });
+    return { deleted: count };
+  }
+
   async generateSessions(adminId: string, courseId: string): Promise<GenerateSessionsResult> {
     // 1. Load course + rules, verify ownership
     const course = await prisma.course.findFirst({
@@ -355,14 +367,28 @@ export class CourseService {
       }
     }
 
-    // 4. Bulk create sessions + AvailabilityBlocks in one transaction
+    // 4. Generate Google Meet links for every session before DB write
+    const meetLinks = await Promise.all(
+      chosen.map((c) =>
+        createMeetLink({
+          title:     c.title,
+          startTime: new Date(c.startISO),
+          endTime:   new Date(c.endTime),
+        })
+          .then((r) => r.meetLink)
+          .catch(() => null as string | null), // degrade gracefully if Google API is unavailable
+      ),
+    );
+
+    // 5. Bulk create sessions + AvailabilityBlocks in one transaction
     const sessions = await prisma.$transaction(async (tx) => {
       const created = await tx.session.createManyAndReturn({
-        data: chosen.map((c) => ({
+        data: chosen.map((c, i) => ({
           courseId:  course.id,
           title:     c.title,
           startTime: new Date(c.startISO),
           endTime:   new Date(c.endTime),
+          meetLink:  meetLinks[i] ?? null,
         })),
       });
 

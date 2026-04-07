@@ -62,15 +62,6 @@ export interface PublicCourseItem {
   createdAt: Date;
 }
 
-export interface PublicCourseRuleItem {
-  id: string;
-  recurrenceType: string;
-  interval: number;
-  dayOfWeek: number | null;
-  startTime: string;
-  duration: number;
-}
-
 export interface PublicCourseDetail {
   id: string;
   title: string;
@@ -81,5 +72,4 @@ export interface PublicCourseDetail {
   sessionTitles: string[];
   startDate: Date;
   createdAt: Date;
-  scheduleRules: PublicCourseRuleItem[];
 }

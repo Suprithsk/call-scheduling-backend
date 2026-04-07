@@ -49,12 +49,18 @@ export const browseCourses = async (_req: Request, res: Response): Promise<void>
   }
 };
 
-/** POST /api/users/courses/:courseId/enroll */
-export const enroll = async (req: UserAuthRequest, res: Response): Promise<void> => {
-  const userId = req.user!.id;
+/** POST /api/users/courses/:courseId/enroll — email required in body */
+export const enroll = async (req: Request, res: Response): Promise<void> => {
   const courseId = req.params["courseId"] as string;
+  const email = req.body?.email as string | undefined;
+
+  if (!email?.trim()) {
+    res.status(400).json({ success: false, error: '"email" is required.' });
+    return;
+  }
+
   try {
-    const enrollment = await userService.enroll(userId, courseId);
+    const enrollment = await userService.enroll(courseId, email.trim().toLowerCase());
     res.status(201).json({ success: true, enrollment });
   } catch (err: unknown) {
     const e = err as { status?: number; message?: string };

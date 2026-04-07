@@ -66,7 +66,15 @@ export class UserService {
     };
   }
 
-  async enroll(userId: string, courseId: string): Promise<EnrollResult> {
+  async enroll(courseId: string, email: string): Promise<EnrollResult> {
+    // Upsert user by email — create inactive stub if not yet registered
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: { email, isActive: false },
+    });
+    const userId = user.id;
+
     const course = await prisma.course.findUnique({
       where: { id: courseId },
       select: { id: true, capacity: true, _count: { select: { enrollments: true } } },
@@ -88,7 +96,7 @@ export class UserService {
     } catch (err: unknown) {
       const e = err as { code?: string };
       if (e.code === "P2002") {
-        throw Object.assign(new Error("You are already enrolled in this course."), { status: 409 });
+        throw Object.assign(new Error("Already enrolled in this course."), { status: 409 });
       }
       throw err;
     }
@@ -158,7 +166,6 @@ export class UserService {
   async getCourseById(courseId: string): Promise<PublicCourseDetail> {
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      include: { scheduleRules: true },
     });
 
     if (!course) {
@@ -175,14 +182,6 @@ export class UserService {
       sessionTitles: course.sessionTitles,
       startDate: course.startDate,
       createdAt: course.createdAt,
-      scheduleRules: course.scheduleRules.map((r) => ({
-        id: r.id,
-        recurrenceType: r.recurrenceType,
-        interval: r.interval,
-        dayOfWeek: r.dayOfWeek,
-        startTime: r.startTime,
-        duration: r.duration,
-      })),
     };
   }
 

@@ -93,6 +93,18 @@ export const previewSessions = async (req: AuthRequest, res: Response): Promise<
   }
 };
 
+/** DELETE /api/courses/:id/sessions — admin auth required */
+export const deleteAllSessions = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params as { id: string };
+  try {
+    const result = await courseService.deleteAllSessions(req.admin!.id, id);
+    res.json({ success: true, ...result });
+  } catch (err: unknown) {
+    const e = err as { status?: number; message?: string };
+    res.status(e.status ?? 500).json({ success: false, error: e.message ?? "Internal server error" });
+  }
+};
+
 /** POST /api/courses/:id/generate-sessions — admin auth required */
 export const generateSessions = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params as { id: string };

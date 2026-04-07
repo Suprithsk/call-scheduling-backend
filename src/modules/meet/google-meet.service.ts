@@ -18,11 +18,11 @@ function getOAuthClient() {
 }
 
 export interface CreateMeetOptions {
-  customerEmail: string;
-  customerName: string;
   startTime: Date;
   endTime: Date;
   title?: string;
+  customerEmail?: string;
+  customerName?: string;
 }
 
 export interface CreateMeetResult {
@@ -36,18 +36,22 @@ export async function createMeetLink(options: CreateMeetOptions): Promise<Create
 
   const { customerEmail, customerName, startTime, endTime, title } = options;
 
+  const attendees: { email: string; displayName: string }[] = [
+    { email: ADMIN_EMAIL, displayName: "Host" },
+  ];
+  if (customerEmail && customerName) {
+    attendees.push({ email: customerEmail, displayName: customerName });
+  }
+
   const response = await calendar.events.insert({
     calendarId: "primary",
     conferenceDataVersion: 1,
     sendUpdates: "all",
     requestBody: {
-      summary: title ?? `Call with ${customerName}`,
+      summary: title ?? (customerName ? `Call with ${customerName}` : "Session"),
       start: { dateTime: startTime.toISOString(), timeZone: "UTC" },
       end:   { dateTime: endTime.toISOString(),   timeZone: "UTC" },
-      attendees: [
-        { email: ADMIN_EMAIL, displayName: "Host" },
-        { email: customerEmail, displayName: customerName },
-      ],
+      attendees,
       conferenceData: {
         createRequest: {
           requestId: randomUUID(),
