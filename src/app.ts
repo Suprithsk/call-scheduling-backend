@@ -1,4 +1,5 @@
 import express, { type Application } from "express";
+import cors from "cors";
 import { adminRouter }        from "./modules/admin/index.js";
 import { availabilityRouter } from "./modules/availability/index.js";
 import { bookingRouter }      from "./modules/booking/index.js";
@@ -9,6 +10,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error.middleware.js"
 const app: Application = express();
 
 //! ─── Global Middleware ───────────────────────────────────
+app.use(cors({ origin: "http://localhost:5173", credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

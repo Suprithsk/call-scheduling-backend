@@ -93,6 +93,23 @@ export const previewSessions = async (req: AuthRequest, res: Response): Promise<
   }
 };
 
+/** DELETE /api/courses/:id/sessions/bulk — delete specific sessions by IDs in body */
+export const deleteSessionsByIds = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params as { id: string };
+  const sessionIds = req.body?.sessionIds;
+  if (!Array.isArray(sessionIds) || sessionIds.length === 0) {
+    res.status(400).json({ success: false, error: '"sessionIds" must be a non-empty array.' });
+    return;
+  }
+  try {
+    const result = await courseService.deleteSessionsByIds(req.admin!.id, id, sessionIds as string[]);
+    res.json({ success: true, ...result });
+  } catch (err: unknown) {
+    const e = err as { status?: number; message?: string };
+    res.status(e.status ?? 500).json({ success: false, error: e.message ?? "Internal server error" });
+  }
+};
+
 /** DELETE /api/courses/:id/sessions — admin auth required */
 export const deleteAllSessions = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params as { id: string };

@@ -22,6 +22,7 @@ export const createBooking = async (req: Request, res: Response): Promise<void> 
     const booking = await bookingService.createBooking({ availabilityId, date, name, email });
     res.status(201).json({ success: true, booking });
   } catch (err: unknown) {
+    console.log(err)
     const e = err as { status?: number; message?: string };
     res.status(e.status ?? 500).json({ success: false, error: e.message ?? "Internal server error" });
   }

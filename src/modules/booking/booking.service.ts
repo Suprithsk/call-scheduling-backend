@@ -67,16 +67,27 @@ export class BookingService {
     ]);
 
     return {
-      bookings: rows.map((b) => ({
-        id:        b.id,
-        date:      b.date.toISOString().slice(0, 10),
-        startTime: b.availability.startTime,
-        endTime:   b.availability.endTime,
-        status:    b.status,
-        meetLink:  b.meetLink,
-        user:      b.user,
-        createdAt: b.createdAt,
-      })),
+      bookings: rows.map((b) => {
+        // Derive effective status: treat CONFIRMED as COMPLETED once the slot has passed
+        let effectiveStatus = b.status;
+        if (b.status === "CONFIRMED") {
+          const slotEnd = new Date(b.date);
+          const [endH, endM] = b.availability.endTime.split(":").map(Number);
+          slotEnd.setUTCHours(endH, endM, 0, 0);
+          if (slotEnd <= nowUTC) effectiveStatus = "EXPIRED";
+        }
+
+        return {
+          id:        b.id,
+          date:      b.date.toISOString().slice(0, 10),
+          startTime: b.availability.startTime,
+          endTime:   b.availability.endTime,
+          status:    effectiveStatus,
+          meetLink:  b.meetLink,
+          user:      b.user,
+          createdAt: b.createdAt,
+        };
+      }),
       total,
       page,
       limit,

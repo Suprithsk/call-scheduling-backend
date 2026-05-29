@@ -224,9 +224,17 @@ export class CourseService {
     });
     if (!existing) throw Object.assign(new Error("Course not found."), { status: 404 });
 
-    // 2. Block structural changes if startDate has already passed
+    // 2. Block structural changes if sessions already exist or course has started
     const isChangingStructural = dto.startDate !== undefined || dto.scheduleRules !== undefined;
     if (isChangingStructural) {
+      const sessionCount = await prisma.session.count({ where: { courseId } });
+      if (sessionCount > 0) {
+        throw Object.assign(
+          new Error('Cannot change "startDate" or "scheduleRules" while sessions exist. Delete all sessions first.'),
+          { status: 409 },
+        );
+      }
+
       const todayUTC = new Date();
       todayUTC.setUTCHours(0, 0, 0, 0);
       if (existing.startDate <= todayUTC) {
@@ -318,11 +326,28 @@ export class CourseService {
   async deleteAllSessions(adminId: string, courseId: string): Promise<{ deleted: number }> {
     const course = await prisma.course.findFirst({
       where: { id: courseId, adminId },
-      select: { id: true },
+      select: { id: true, _count: { select: { enrollments: true } } },
     });
     if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+    if (course._count.enrollments > 0)
+      throw Object.assign(new Error("Cannot delete sessions while users are enrolled in this course."), { status: 409 });
 
     const { count } = await prisma.session.deleteMany({ where: { courseId } });
+    return { deleted: count };
+  }
+
+  async deleteSessionsByIds(adminId: string, courseId: string, sessionIds: string[]): Promise<{ deleted: number }> {
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, adminId },
+      select: { id: true, _count: { select: { enrollments: true } } },
+    });
+    if (!course) throw Object.assign(new Error("Course not found."), { status: 404 });
+    if (course._count.enrollments > 0)
+      throw Object.assign(new Error("Cannot delete sessions while users are enrolled in this course."), { status: 409 });
+
+    const { count } = await prisma.session.deleteMany({
+      where: { id: { in: sessionIds }, courseId },
+    });
     return { deleted: count };
   }
 
